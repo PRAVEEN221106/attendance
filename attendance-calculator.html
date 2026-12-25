@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Attendance calculator</title>
+<meta name="claude:search" content="A subject-wise attendance calculator for students. Add each subject, mark classes as attended or missed, and see the percentage, how many classes to attend to reach the target, or how many can be skipped. A simple bunk calculator.">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef6f5;--card:#fff;--ink:#12302f;--mut:#557271;--line:#c9dedc;--acc:#0b7a75;--on:#fff;--bad:#b42345;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0d1f1f;--card:#163030;--ink:#e6f4f2;--mut:#9dbab8;--line:#2d4d4c;--acc:#4fd1c5;--on:#082120;--bad:#ff8fa6}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0d1f1f;--card:#163030;--ink:#e6f4f2;--mut:#9dbab8;--line:#2d4d4c;--acc:#4fd1c5;--on:#082120;--bad:#ff8fa6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:20px 16px}
+h1{font-size:1.6rem;margin:0 0 12px;font-weight:800}
+input,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-width:0}
+button{cursor:pointer;font-weight:600}
+.pri{background:var(--acc);color:var(--on);border-color:var(--acc)}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{flex:1}
+label{font-size:.85rem;color:var(--mut)}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
+section h2{font-size:1.05rem;margin:0;overflow-wrap:anywhere}
+.pct{flex:0 0 auto;font-size:1.7rem;font-weight:800;color:var(--acc)}
+.low .pct,.low .msg{color:var(--bad)}
+.bar{position:relative;height:10px;background:var(--line);border-radius:5px;margin:8px 0}
+.bar i{display:block;height:100%;border-radius:5px;background:var(--acc)}
+.low .bar i{background:var(--bad)}
+.bar b{position:absolute;top:-4px;width:3px;height:18px;background:var(--ink)}
+.msg{margin:0 0 10px;font-weight:600}
+.n input{width:100%}
+small{color:var(--mut)}
+</style>
+</head>
+<body>
+<main>
+<h1>Attendance calculator</h1>
+<div class="row"><label for="t">Required attendance (%)</label><input id="t" type="number" min="1" max="100" inputmode="numeric"></div>
+<div class="row" style="margin-top:8px"><input id="name" placeholder="Subject name" aria-label="Subject name" style="flex:3"><button id="add" class="pri">Add subject</button></div>
+<div id="list"></div>
+<p><small>Saved only in this browser. The default of 75% follows the DCI 2007 BDS rules for theory and practical/clinical separately. Supplementary batch students may need 85%. Confirm the current rule with your department.</small></p>
+</main>
+<script>
+let d={t:75,s:[]};
+try{const x=JSON.parse(localStorage.getItem('att'));if(x&&Array.isArray(x.s))d=x}catch(e){}
+const $=id=>document.getElementById(id);
+const save=()=>{try{localStorage.setItem('att',JSON.stringify(d))}catch(e){}};
+const el=(tag,props,...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
+function draw(){
+  $('list').replaceChildren(...d.s.map((s,i)=>{
+    const T=d.t,p=s.h?100*s.a/s.h:0,low=s.h>0&&100*s.a<T*s.h;
+    let msg='Enter your classes to see the result.';
+    if(s.h){
+      if(low)msg=T>=100?'100% is no longer possible.':'Attend the next '+Math.ceil((T*s.h-100*s.a)/(100-T))+' class(es) in a row to reach '+T+'%.';
+      else{const k=Math.floor((100*s.a-T*s.h)/T);msg=k?'You can miss '+k+' class(es) and stay at '+T+'% or more.':'Don’t miss the next class.'}
+    }
+    const num=(key,text)=>{const inp=el('input',{type:'number',min:0,inputMode:'numeric',value:s[key]});
+      inp.onchange=()=>{s[key]=Math.max(0,Math.floor(+inp.value||0));if(key==='a')s.h=Math.max(s.h,s.a);else s.a=Math.min(s.a,s.h);save();draw()};
+      return el('label',{className:'n'},text,inp)};
+    const act=(text,fn,cls='')=>el('button',{textContent:text,className:cls,onclick:fn});
+    const bar=el('div',{className:'bar'});
+    bar.append(el('i',{style:'width:'+p+'%'}),el('b',{style:'left:calc('+T+'% - 2px)'}));
+    let armed=false;
+    const del=act('Remove',()=>{if(!armed){armed=true;del.textContent='Tap again to remove';return}d.s.splice(i,1);save();draw()});
+    return el('section',{className:low?'low':''},
+      el('div',{className:'row'},el('h2',{textContent:s.n}),el('span',{className:'pct',textContent:s.h?(Math.floor(p*10)/10)+'%':'–'})),
+      bar,el('p',{className:'msg',textContent:msg}),
+      el('div',{className:'row'},num('a','Attended'),num('h','Total held')),
+      el('div',{className:'row',style:'margin-top:8px'},act('+ Present',()=>{s.a++;s.h++;save();draw()},'pri'),act('+ Absent',()=>{s.h++;save();draw()})),
+      el('div',{style:'margin-top:8px;text-align:right'},del));
+  }));
+}
+$('t').value=d.t;
+$('t').onchange=()=>{d.t=Math.min(100,Math.max(1,Math.round(+$('t').value)||75));$('t').value=d.t;save();draw()};
+$('add').onclick=()=>{const n=$('name').value.trim();if(!n){$('name').focus();return}d.s.push({n:n+' theory',a:0,h:0},{n:n+' practical/clinical',a:0,h:0});$('name').value='';save();draw()};
+$('name').onkeydown=e=>{if(e.key==='Enter')$('add').click()};
+draw();
+</script>
+</body>
+</html>
